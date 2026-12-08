@@ -58,7 +58,7 @@ MARKING_MAP = {
     'Tarakan Timur Hub': 'TRKT', 'Tarakan Utara Hub': 'TRKU', 'Teluk Mutiara Hub': 'ARD',
     'Ternate Hub': 'TTE', 'Ternate Utara Hub': 'TTU', 'Ternate Selatan Hub': 'TTS',
     'Ternate Selatan 2 Hub': 'TTS2', 'Ternate Selatan 3 Hub': 'TTS3',
-    'Wamena Hub': 'WMX', 'Wua-Wua DC': 'KDI', 'Medan Deli DC': 'KNO3', 'Tamalanrea DC' : 'UPG2', 'Maros DC' : 'MRS' 
+    'Wamena Hub': 'WMX', 'Wua-Wua DC': 'KDI', 'Medan Deli DC': 'KNO3', 'Tamalanrea DC': 'UPG2', 'Maros DC': 'MRS'
 }
 
 def get_prefix_code(destination_name):
@@ -371,12 +371,28 @@ def process_excel_data(uploaded_file):
         c.alignment = ALIGN_FULL_CENTER
         c.border = BORDER_THIN
 
+    cell_e3 = ws_sheet3.cell(row=3, column=5)
+    cell_e3.border = BORDER_THIN
+
     dest_summary = df_m.groupby("Sc Destination", sort=False).agg(
         Count_TO=("To Number", "count"), Sum_Gw=("Gross Weight", "sum")
     ).reset_index()
 
-    for row in dest_summary.itertuples(index=False):
-        ws_sheet3.append([row[0], int(row[1]), round(row[2], 2)])
+    for idx, row in enumerate(dest_summary.itertuples(index=False), start=4):
+        dest_name = row[0]
+        count_to = int(row[1])
+        sum_gw = round(row[2], 2)
+
+        ws_sheet3.append([dest_name, count_to, sum_gw])
+
+        prefix = get_prefix_code(dest_name)
+        gw_formatted = f"{sum_gw:g}".replace('.', ',')
+        summary_text = f"{prefix} : {count_to} Q - {gw_formatted} KG"
+
+        cell_e = ws_sheet3.cell(row=idx, column=5, value=summary_text)
+        cell_e.border = BORDER_THIN
+        cell_e.font = FONT_REGULAR_BLACK
+        cell_e.alignment = ALIGN_FULL_CENTER
 
     ws_sheet3.append(["Grand Total", int(dest_summary["Count_TO"].sum()), round(dest_summary["Sum_Gw"].sum(), 2)])
 
@@ -392,10 +408,13 @@ def process_excel_data(uploaded_file):
             elif c.column == 3:
                 c.number_format = '#,##0.00'
 
-    for col in ws_sheet3.columns:
-        col_letter = get_column_letter(col[0].column)
-        max_len = max(len(str(cell.value or '')) for cell in col)
-        ws_sheet3.column_dimensions[col_letter].width = max(max_len + 12, 28)
+    for col_idx in range(1, 6):
+        col_letter = get_column_letter(col_idx)
+        if col_idx == 4:
+            ws_sheet3.column_dimensions[col_letter].width = 5
+        else:
+            max_len = max(len(str(ws_sheet3.cell(row=r, column=col_idx).value or '')) for r in range(1, ws_sheet3.max_row + 1))
+            ws_sheet3.column_dimensions[col_letter].width = max(max_len + 8, 25)
 
     output_stream = io.BytesIO()
     wb.save(output_stream)
@@ -436,6 +455,3 @@ if uploaded_file is not None:
                 )
             except Exception as e:
                 st.error(f"Terjadi kesalahan saat memproses data: {e}")
-
-
-tambahkan di sheet terakhir jadi seperti ini
